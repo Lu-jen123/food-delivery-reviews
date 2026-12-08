@@ -1,0 +1,12 @@
+[project]
+name = "food-delivery-reviews"
+version = "0.1.0"
+description = "Why do users complain? Complaint-reason analysis of DoorDash, Uber Eats and Grubhub app reviews."
+readme = "README.md"
+authors = [{ name = "Jennie" }]
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.11.0,<0.12.0"]
+build-backend = "uv_build"
