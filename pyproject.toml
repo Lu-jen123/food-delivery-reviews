@@ -17,6 +17,7 @@ dependencies = [
 
 [project.scripts]
 scrape = "food_delivery_reviews.scrape:main"
+prepare-data = "food_delivery_reviews.data:main"
 
 [build-system]
 requires = ["uv_build>=0.11.0,<0.12.0"]
