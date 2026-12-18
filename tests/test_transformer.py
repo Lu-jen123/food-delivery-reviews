@@ -66,3 +66,19 @@ def test_tune_thresholds_finds_separating_cutoff():
     probs = np.where(y == 1, 0.3, 0.1)  # positives only reach 0.3, so 0.5 would miss them
     th = transformer.tune_thresholds(y, probs)
     assert np.all((th > 0.1) & (th <= 0.3))
+
+
+def test_build_model_uses_eager_attention_on_mps(monkeypatch):
+    seen = {}
+
+    def fake_from_pretrained(name, **kwargs):
+        seen.update(kwargs)
+        return tiny_model()
+
+    monkeypatch.setattr(
+        transformer.AutoModelForSequenceClassification, "from_pretrained", fake_from_pretrained
+    )
+    transformer.build_model("x", device=torch.device("mps"))
+    assert seen["attn_implementation"] == "eager"
+    transformer.build_model("x", device=torch.device("cpu"))
+    assert seen["attn_implementation"] is None

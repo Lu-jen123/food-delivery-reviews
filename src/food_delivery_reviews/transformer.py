@@ -83,9 +83,13 @@ class ReviewDataset(Dataset):
         return item
 
 
-def build_model(model_name: str, freeze_encoder: bool = False):
+def build_model(model_name: str, freeze_encoder: bool = False, device: torch.device | None = None):
+    # Apple-silicon GPUs (MPS) cannot run PyTorch's fused attention with dropout during
+    # training, so on MPS we use the plain ("eager") attention implementation instead.
+    attn = "eager" if device is not None and device.type == "mps" else None
     model = AutoModelForSequenceClassification.from_pretrained(
         model_name,
+        attn_implementation=attn,
         num_labels=len(LABELS),
         problem_type="multi_label_classification",  # -> BCEWithLogitsLoss inside the model
         id2label=dict(enumerate(LABELS)),
@@ -202,7 +206,7 @@ def main() -> None:
     gold = load_gold()
 
     tokenizer = AutoTokenizer.from_pretrained(args.model_name)
-    model = build_model(args.model_name, args.freeze_encoder)
+    model = build_model(args.model_name, args.freeze_encoder, device)
     make = lambda df, shuffle: DataLoader(
         ReviewDataset(df["text"].tolist(), df[LABELS].values, tokenizer, args.max_len),
         batch_size=args.batch_size,
