@@ -34,6 +34,8 @@ MODULES = {
     "train-transformer": "food_delivery_reviews.transformer",
 }
 
+V2 = ["--epochs", "10", "--lr", "5e-5", "--pos-weight", "--min-steps", "500", "--patience", "3"]
+
 # (results name, command); a run is skipped when results/<name>.json already exists
 COMMANDS = [
     ("baseline", ["baseline"]),
@@ -41,6 +43,16 @@ COMMANDS = [
     ("distilbert", ["train-transformer"]),
     ("distilbert_frozen", ["train-transformer", "--freeze-encoder", "--epochs", "6", "--lr", "1e-3"]),
     *[(f"distilbert_n{n}", ["train-transformer", "--train-size", str(n)]) for n in SIZES],
+    # v2: the first runs were undertrained (val F1 still rising after 4 epochs, only
+    # 52 updates for 200 reviews). More epochs with early stopping, at least 500
+    # updates, a higher learning rate, and pos_weight for the rare categories.
+    *[
+        (
+            f"distilbert_v2{'' if n is None else f'_n{n}'}",
+            ["train-transformer", *V2, *([] if n is None else ["--train-size", str(n)])],
+        )
+        for n in [None, *SIZES]
+    ],
 ]
 
 
