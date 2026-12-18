@@ -11,6 +11,8 @@ data/raw/
 data/processed/*
 # the cleaned corpus is kept: Google Play only serves recent reviews, so a re-scrape gives different data
 !data/processed/reviews.csv
+# DistilBERT v2 labels for the corpus: the model itself is too large for git
+!data/processed/predictions.csv
 models/
 *.pt
 *.safetensors

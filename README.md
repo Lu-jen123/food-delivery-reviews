@@ -49,9 +49,11 @@ uv run streamlit run app/dashboard.py   # dashboard in the browser
 uv run pytest                           # 41 offline tests
 ```
 
-Trained model weights are **not** in git (DistilBERT is ~260 MB). On a fresh
-checkout the dashboard trains the TF-IDF baseline (a few seconds) and labels the
-corpus with it. To use the best model (DistilBERT v2) instead:
+Trained model weights are **not** in git (DistilBERT is ~260 MB), but the corpus
+labels produced by DistilBERT v2 are (`data/processed/predictions.csv`), so the
+dashboard's analysis tabs show the final results. For the live "Classify a review"
+tab a fresh checkout trains the TF-IDF baseline on the fly (a few seconds). To use
+DistilBERT v2 there too:
 
 ```bash
 uv run train-transformer --run-name distilbert_v2 --epochs 10 --lr 5e-5 \
