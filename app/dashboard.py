@@ -4,8 +4,10 @@ Run from the repo root:
 
     uv run streamlit run app/dashboard.py
 
-Needs a trained model (`uv run baseline` or `uv run train-transformer`) and the
-corpus predictions (`uv run predict`).
+Uses the best trained model in models/ (DistilBERT v2 > DistilBERT > TF-IDF) and
+the corpus predictions in data/processed/predictions.csv. On a fresh checkout
+(no models/, no predictions) it trains the TF-IDF baseline and labels the corpus
+itself, which takes a few seconds.
 """
 
 import json
@@ -17,7 +19,7 @@ import streamlit as st
 
 from food_delivery_reviews import analysis
 from food_delivery_reviews.labels import CATEGORIES, LABELS
-from food_delivery_reviews.predict import PREDICTIONS, Classifier, default_model_path
+from food_delivery_reviews.predict import PREDICTIONS, Classifier, default_model_path, label_corpus
 
 st.set_page_config(page_title="Why do users complain?", layout="wide")
 
@@ -30,11 +32,14 @@ CAT_ORDER = [analysis.LABEL_NAMES[lab] for lab in LABELS]
 
 @st.cache_resource
 def get_classifier() -> Classifier:
-    return Classifier(default_model_path())
+    return Classifier(default_model_path(train_if_missing=True))
 
 
 @st.cache_data
 def get_predictions() -> pd.DataFrame:
+    if not PREDICTIONS.exists():
+        with st.spinner("First run: labeling all reviews with the current model ..."):
+            label_corpus(get_classifier())
     df = analysis.load(PREDICTIONS)
     df["App"] = df["app"].map(analysis.APP_NAMES)
     return df
@@ -61,11 +66,7 @@ tab_live, tab_apps, tab_trend, tab_version, tab_models = st.tabs(
 
 # ---------- 1. live classification ----------
 with tab_live:
-    try:
-        clf = get_classifier()
-    except FileNotFoundError as err:
-        st.error(str(err))
-        clf = None
+    clf = get_classifier()
     if clf is not None:
         st.write(f"Model: `{clf.name}`")
         text = st.text_area(
@@ -105,12 +106,8 @@ with tab_live:
             st.caption("Blue = predicted. Black tick = the category's decision threshold.")
 
 # ---------- data for the other tabs ----------
-if not PREDICTIONS.exists():
-    for tab in (tab_apps, tab_trend, tab_version):
-        tab.warning("No corpus predictions yet. Run `uv run predict` first.")
-    df = None
-else:
-    df = get_predictions()
+df = get_predictions()
+st.sidebar.write(f"Corpus labeled by `{df['model'].iloc[0]}`")
 
 # ---------- 2. compare apps ----------
 if df is not None:
