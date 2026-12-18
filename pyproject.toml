@@ -8,10 +8,12 @@ requires-python = ">=3.12"
 dependencies = [
     "anthropic>=2.22.0",
     "google-play-scraper>=1.4.0",
+    "matplotlib>=3.11.2",
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
     "python-dotenv>=1.2.4",
     "scikit-learn>=1.9.1",
+    "streamlit>=1.68.0",
     "tabulate>=0.10.0",
     "torch>=2.15.0",
     "tqdm>=4.70.1",
@@ -26,6 +28,7 @@ label-gold = "food_delivery_reviews.hand_label:main"
 baseline = "food_delivery_reviews.baseline:main"
 train-transformer = "food_delivery_reviews.transformer:main"
 experiments = "food_delivery_reviews.experiments:main"
+predict = "food_delivery_reviews.predict:main"
 
 [build-system]
 requires = ["uv_build>=0.11.0,<0.12.0"]
