@@ -1,7 +1,7 @@
 # 报告素材笔记（只是素材，不是报告正文）
 
 这个文件随项目进展持续补充。报告由 Jennie 自己写；这里只记事实、数字、出处和过程中的经历。
-最后更新：2026-12-18
+最后更新：2026-12-18（DistilBERT v2 之后）
 
 ---
 
@@ -63,11 +63,15 @@
 | DistilBERT v1 | 800 | 0.491 | 0.465 | 0.614 |
 | DistilBERT v1 | 1600 | 0.723 | 0.683 | 0.727 |
 | DistilBERT v1 冻结编码器 | 1600 | 0.517 | 0.476 | 0.581 |
-| DistilBERT v2 | … | 待补充 | 待补充 | 待补充 |
+| DistilBERT v2 | 200 | 0.651 | 0.655 | 0.638 |
+| DistilBERT v2 | 400 | 0.734 | 0.710 | 0.723 |
+| DistilBERT v2 | 800 | 0.794 | 0.733 | 0.734 |
+| DistilBERT v2 | 1600 | 0.850 | **0.789** | 0.783 |
 | 零样本 Claude | 0 | — | **0.846** | — |
 
 - 每类 F1（金标准）：
   - TF-IDF：delivery 0.80、fees_pricing 0.83、customer_service 0.81、app_issues 0.70、food_quality 0.58、order_accuracy 0.47
+  - DistilBERT v2（阈值 0.5）：delivery 0.88、customer_service 0.88、fees_pricing 0.84、food_quality 0.73、order_accuracy 0.72、app_issues 0.69
   - DistilBERT v1（调阈值）：delivery 0.81、fees_pricing 0.83、customer_service 0.84、app_issues 0.67、food_quality 0.67、order_accuracy 0.55
   - 零样本 Claude：delivery 0.91、customer_service 0.89、fees_pricing 0.86、app_issues 0.84、order_accuracy 0.83、food_quality 0.75
 - Claude 与 Jennie 的一致性（Cohen's kappa）：delivery 0.87、customer_service 0.84、order_accuracy 0.81、fees_pricing 0.81、app_issues 0.80、food_quality 0.73
@@ -85,23 +89,38 @@
 - 学习曲线对比：TF-IDF 在小数据上明显更好；DistilBERT 需要更多数据/更多训练步数
 - v2 的改动（`experiments.py` 里的 V2）：最多 10 个 epoch + early stopping（3 个 epoch 没提升就停）、lr 5e-5、至少 500 次更新、BCE 的 pos_weight（稀有类别正例权重 = sqrt(负例/正例)）
 
+**DistilBERT 第二轮（v2）的结果：**
+- 金标准 macro-F1 从 0.683 → **0.789**，明显超过 TF-IDF（0.699），离零样本 Claude（0.846）还差 0.06
+- 小数据的崩溃修好了：200 条 0.107 → 0.655，400 条 0.207 → 0.710，800 条 0.465 → 0.733
+- v2 学习曲线（金标准）：0.655 / 0.710 / 0.733 / 0.789 —— 400 条起就超过 TF-IDF，1600 条还在上升 → 更多 LLM 标签可能还有帮助
+- 完整数据的训练过程：验证 F1 每个 epoch 0.62 → 0.75 → 0.80 → … → 0.85，第 9–10 个 epoch 才趋平（证明 v1 的 4 个 epoch 不够）
+- 200 条时早停在第 22 个 epoch（为了凑够 500 次更新，最多允许 39 个 epoch）
+- v2 用 pos_weight 后，阈值调优不再有帮助（0.789 vs 0.783）：类别不平衡的问题已经在损失函数里处理了
+- 最大的提升在稀有类别：order_accuracy 0.33 → 0.72，food_quality 0.70 → 0.73（v1 阈值 0.5 对比 v2）
+- 每个 epoch 在 Mac GPU 上约 30 秒，完整训练约 5 分钟
+- 仍然存在的差距：DistilBERT 学的是 Claude 的标签，所以上限大致就是 Claude 自己的水平（0.846）；它和 Claude 的差距来自模型容量和训练数据量
+
 - 成本对比思路：零样本 LLM 最准，但每条评论都要调用一次大模型；微调后的小模型可以在本地免费、快速地给 14k 条评论打标签（Mac 上几十秒）
 
-## 6. 全量分析（DistilBERT v1 预测，调过的阈值；v2 更好的话会再更新）
+## 6. 全量分析（DistilBERT v2 预测，最终版本）
 
 - 提到各类投诉的评论比例（全部 14,356 条）：
-  - delivery：Grubhub 38%，Uber Eats 29%，DoorDash 24%
-  - fees_pricing：Uber Eats 30%，DoorDash 26%，Grubhub 19%
-  - customer_service：Uber Eats 27%，DoorDash 22%，Grubhub 22%
-  - order_accuracy：Uber Eats 17%，DoorDash 16%，Grubhub 13%
-  - app_issues：Grubhub 16%，DoorDash 14%，Uber Eats 12%
-  - food_quality：Grubhub 9%，Uber Eats 8%，DoorDash 5%
-- 只看 1–2 星评论：Grubhub 52% 提到配送（另两家 34–38%）；Uber Eats 和 DoorDash 的费用投诉（36%、34%）明显高于 Grubhub（20%）
-- 和 TF-IDF 预测的结论一致的地方：Grubhub 配送问题最多、Uber Eats 费用问题最多；不同的地方：DistilBERT 预测的 order_accuracy 更多（阈值低）、customer_service 更少 → 结论要注明模型
-- 版本异常（z ≥ 2）：Grubhub 2026.36（41%）、2026.25（42%）、2026.37（38%）、2026.26（36%）、2026.27（34%）的 app_issues 远高于平时（约 16%）。两个模型都发现了这几个版本，结论比较可靠；看起来是 2026 年夏秋之间连续几个版本的问题
+  - delivery：Grubhub 40%，Uber Eats 30%，DoorDash 26%
+  - customer_service：Uber Eats 32%，Grubhub 27%，DoorDash 26%
+  - fees_pricing：Uber Eats 27%，DoorDash 24%，Grubhub 16%
+  - app_issues：Grubhub 17%，DoorDash 15%，Uber Eats 14%
+  - order_accuracy：DoorDash 10%，Uber Eats 8%，Grubhub 7%
+  - food_quality：Grubhub 9%，Uber Eats 8%，DoorDash 6%
+- 只看 1–2 星评论：
+  - Grubhub 54% 提到配送（另两家 36–39%）
+  - 费用：Uber Eats 33%、DoorDash 32%，Grubhub 只有 19%
+  - 客服：三家都在 40–45%，是差评里最常见的问题之一
+- 三种模型（TF-IDF、DistilBERT v1、v2）给出的结论方向一致：Grubhub 配送问题最多、Uber Eats 和 DoorDash 费用问题多于 Grubhub、Uber Eats 客服问题最多 → 结论比较稳健
+- 版本异常（z ≥ 2）：Grubhub 2026.36（43%）、2026.25（40%）、2026.26（38%）、2026.37（38%）、2026.27（32%）的 app_issues 远高于平时（约 17%）。三个模型都发现了这几个版本
   - 注意多重比较：检验了很多版本 × 类别，z ≥ 2 里会有一些假阳性
-- 每周趋势：10/25–12/17 窗口内三家大体平稳；Grubhub 每周样本少，波动大
-- 注意：66–73% 的评论被预测为至少有一个投诉，但 24% 的评论是 5 星 → 模型（尤其是低阈值）有过度预测倾向，比例要当作相对比较而不是绝对数
+  - DoorDash 和 Uber Eats 没有明显的版本异常（每个版本的评论数也少，覆盖时间只有两个月）
+- 每周趋势（10/25–12/17）：DoorDash 和 Uber Eats 很平稳（各类每周波动 ±3–5 个百分点）；Grubhub 每周样本少（约 50 条），波动大（例如客服 18%–46%），不宜解读
+- 注意：67–73% 的评论被预测为至少有一个投诉，但 24% 的评论是 5 星 → 比例要当作相对比较，而不是绝对数
 - 图：`results/figures/complaint_share_by_app.png`、`results/figures/weekly_trend.png`
 
 ## 7. 使用 coding agent（Claude Code）的经历
@@ -112,6 +131,7 @@
 - **云端环境的网络限制**：Claude Code 云端环境访问不了 play.google.com 和 Hugging Face → 爬数据和训练 DistilBERT 都在 Jennie 的 Mac 上跑
 - **GitHub**：一开始 agent 推送失败，需要安装 Claude GitHub App；仓库是空的，第一个推上去的分支变成了默认分支，agent 没有权限改默认分支，需要 Jennie 在 GitHub 设置里改成 main
 - **git pull 冲突**：Jennie 本地有未跟踪的数据文件，而 GitHub 上已有同名文件，pull 会报错。agent 第一次给的命令（`mv data/labels/*.csv`）会把她正在标注的 gold_labels.csv 一起挪走，后来发现并改正了
+- **第一轮 DistilBERT 训练不够**：agent 一开始设的 4 个 epoch 太少，看结果后诊断（验证 F1 还在涨、小数据只更新 52 次），改成 v2 后从 0.683 提升到 0.789。这是一次“看结果 → 找原因 → 改 → 再跑”的完整迭代
 - **Mac GPU 报错**：冻结编码器的实验在 Apple MPS 上崩溃（PyTorch 的 scaled_dot_product_attention 在 MPS 上不支持 dropout）。修复：在 MPS 上改用 eager attention；同时让实验脚本跳过已有结果的实验，不用重跑
 - 好的方面：（Jennie 自己补充）
 - 不好的方面：（Jennie 自己补充）
@@ -136,7 +156,5 @@
 
 ## 9. 待补充
 
-- DistilBERT v2 结果，以及 v1 → v2 的对比
-- 如果 v2 更好，用 v2 重新跑全量分析
 - Jennie 复查 35 条分歧后有没有改标签
 - 仪表盘截图
