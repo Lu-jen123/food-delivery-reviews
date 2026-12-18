@@ -82,3 +82,30 @@ def test_build_model_uses_eager_attention_on_mps(monkeypatch):
     assert seen["attn_implementation"] == "eager"
     transformer.build_model("x", device=torch.device("cpu"))
     assert seen["attn_implementation"] is None
+
+
+def test_pos_weight_and_min_steps():
+    y = np.array([[1, 0], [0, 0], [0, 0], [0, 1]] * 5)
+    w = transformer.compute_pos_weight(y)
+    assert torch.allclose(w, torch.tensor([3.0**0.5, 3.0**0.5]))
+    assert transformer.epochs_for(n_batches=13, epochs=10, min_steps=500) == 39
+    assert transformer.epochs_for(n_batches=100, epochs=10, min_steps=500) == 10
+
+
+def test_train_loop_with_pos_weight_and_early_stop(fake_labeled):
+    torch.manual_seed(0)
+    df = fake_labeled.head(64)
+    ds = transformer.ReviewDataset(df["text"].tolist(), df[LABELS].values, FakeTokenizer(), max_len=32)
+    loader = DataLoader(ds, batch_size=16)
+    _, history = transformer.train_loop(
+        tiny_model(),
+        loader,
+        loader,
+        df[LABELS].values,
+        torch.device("cpu"),
+        epochs=30,
+        lr=1e-9,  # nothing is learned, so early stopping must kick in
+        pos_weight=transformer.compute_pos_weight(df[LABELS].values),
+        patience=2,
+    )
+    assert len(history) < 30

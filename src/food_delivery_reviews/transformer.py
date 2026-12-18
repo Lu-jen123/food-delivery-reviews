@@ -123,21 +123,30 @@ def train_loop(
     lr: float = 3e-5,
     weight_decay: float = 0.01,
     warmup_frac: float = 0.1,
+    pos_weight: torch.Tensor | None = None,
+    patience: int | None = None,
 ) -> tuple[object, list[dict]]:
-    """Plain PyTorch training loop. Returns the best model (by val macro-F1) and per-epoch history."""
+    """Plain PyTorch training loop. Returns the best model (by val macro-F1) and per-epoch history.
+
+    pos_weight: per-category weight on positive examples in the BCE loss (>1 makes
+        missing a rare category cost more); None = plain BCE.
+    patience: stop early when val macro-F1 has not improved for this many epochs.
+    """
     model.to(device)
+    loss_fn = torch.nn.BCEWithLogitsLoss(pos_weight=None if pos_weight is None else pos_weight.to(device))
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=lr, weight_decay=weight_decay)
     total_steps = epochs * len(train_loader)
     scheduler = get_linear_schedule_with_warmup(optimizer, int(warmup_frac * total_steps), total_steps)
 
-    best_f1, best_state, history = -1.0, None, []
+    best_f1, best_state, best_epoch, history = -1.0, None, 0, []
     for epoch in range(1, epochs + 1):
         model.train()
         start, running = time.time(), 0.0
         for batch in train_loader:
             batch = {k: v.to(device) for k, v in batch.items()}
-            loss = model(**batch).loss  # BCE-with-logits averaged over reviews x categories
+            logits = model(input_ids=batch["input_ids"], attention_mask=batch["attention_mask"]).logits
+            loss = loss_fn(logits, batch["labels"])  # BCE-with-logits averaged over reviews x categories
             loss.backward()
             torch.nn.utils.clip_grad_norm_(params, 1.0)
             optimizer.step()
@@ -158,9 +167,24 @@ def train_loop(
             f"val macro-F1 {val_scores['macro_f1']:.3f}  ({history[-1]['seconds']}s)"
         )
         if val_scores["macro_f1"] > best_f1:
-            best_f1, best_state = val_scores["macro_f1"], copy.deepcopy(model.state_dict())
+            best_f1, best_state, best_epoch = val_scores["macro_f1"], copy.deepcopy(model.state_dict()), epoch
+        elif patience and epoch - best_epoch >= patience:
+            print(f"early stop: no improvement for {patience} epochs")
+            break
     model.load_state_dict(best_state)
     return model, history
+
+
+def compute_pos_weight(y: np.ndarray, power: float = 0.5) -> torch.Tensor:
+    """(negatives / positives) ** power per category. power=0.5 softens the full ratio."""
+    pos = y.sum(axis=0).clip(min=1)
+    neg = len(y) - pos
+    return torch.tensor((neg / pos) ** power, dtype=torch.float32)
+
+
+def epochs_for(n_batches: int, epochs: int, min_steps: int) -> int:
+    """Raise the epoch count so small training sets still get at least min_steps updates."""
+    return max(epochs, -(-min_steps // max(n_batches, 1)))
 
 
 def tune_thresholds(y_true: np.ndarray, probs: np.ndarray) -> np.ndarray:
@@ -183,6 +207,9 @@ def main() -> None:
     parser.add_argument("--max-len", type=int, default=128)
     parser.add_argument("--train-size", type=int, default=None)
     parser.add_argument("--freeze-encoder", action="store_true")
+    parser.add_argument("--pos-weight", action="store_true", help="up-weight positives of rare categories")
+    parser.add_argument("--min-steps", type=int, default=0, help="train at least this many batches")
+    parser.add_argument("--patience", type=int, default=None, help="early-stopping patience in epochs")
     parser.add_argument("--run-name", default=None, help="name for results/ and models/ (default: derived)")
     args = parser.parse_args()
 
@@ -215,7 +242,21 @@ def main() -> None:
     train_loader, val_loader = make(train, True), make(val, False)
     y_val = val[LABELS].values
 
-    model, history = train_loop(model, train_loader, val_loader, y_val, device, args.epochs, args.lr)
+    epochs = epochs_for(len(train_loader), args.epochs, args.min_steps)
+    pos_weight = compute_pos_weight(train[LABELS].values) if args.pos_weight else None
+    if pos_weight is not None:
+        print("pos_weight:", dict(zip(LABELS, pos_weight.numpy().round(2).tolist())))
+    model, history = train_loop(
+        model,
+        train_loader,
+        val_loader,
+        y_val,
+        device,
+        epochs,
+        args.lr,
+        pos_weight=pos_weight,
+        patience=args.patience,
+    )
 
     val_probs = predict_proba(model, val_loader, device)
     thresholds = tune_thresholds(y_val, val_probs)
@@ -225,6 +266,10 @@ def main() -> None:
         "train_size": len(train),
         "epochs": args.epochs,
         "lr": args.lr,
+        "max_epochs": epochs,
+        "pos_weight": args.pos_weight,
+        "min_steps": args.min_steps,
+        "patience": args.patience,
         "history": history,
         "thresholds": dict(zip(LABELS, thresholds.round(2).tolist())),
         "val": score(y_val, val_probs >= 0.5),
