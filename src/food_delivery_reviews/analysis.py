@@ -172,10 +172,10 @@ def fig_weekly_trend(trend: pd.DataFrame, path: Path) -> None:
     fig, axes = plt.subplots(2, 3, figsize=(10, 5.4), dpi=200, sharex=True, sharey=True)
     for ax, lab in zip(axes.flat, LABELS):
         part = trend[trend["category"] == lab]
-        for app in APP_NAMES:
+        for app, name in APP_NAMES.items():
             s = part[part["app"] == app]
             if not s.empty:
-                ax.plot(s["week"], s["share"] * 100, color=APP_COLORS[app], linewidth=2, label=APP_NAMES[app])
+                ax.plot(s["week"], s["share"] * 100, color=APP_COLORS[app], linewidth=2, label=name)
         ax.set_title(LABEL_NAMES[lab], loc="left", fontsize=9)
         _style(ax)
         ax.grid(axis="y", color="#eeeeee", linewidth=0.8)
