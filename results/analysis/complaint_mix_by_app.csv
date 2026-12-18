@@ -1,0 +1,4 @@
+app,delivery,order_accuracy,food_quality,fees_pricing,customer_service,app_issues
+doordash,0.2394,0.1048,0.0536,0.2009,0.2488,0.1525
+grubhub,0.3304,0.0663,0.0795,0.1174,0.2506,0.1558
+ubereats,0.2476,0.078,0.0667,0.1968,0.2815,0.1294
