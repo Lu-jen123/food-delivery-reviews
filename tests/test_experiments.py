@@ -15,4 +15,19 @@ def test_summarize_collects_runs(tmp_path):
 
 
 def test_commands_use_known_modules():
-    assert all(cmd[0] in experiments.MODULES for cmd in experiments.COMMANDS)
+    assert all(cmd[0] in experiments.MODULES for _, cmd in experiments.COMMANDS)
+    names = [name for name, _ in experiments.COMMANDS]
+    assert len(names) == len(set(names))
+
+
+def test_existing_results_are_skipped(tmp_path, monkeypatch):
+    for name, _ in experiments.COMMANDS[:-1]:
+        (tmp_path / f"{name}.json").write_text("{}")
+    calls = []
+    monkeypatch.setattr(experiments, "RESULTS_DIR", tmp_path)
+    monkeypatch.setattr(experiments.subprocess, "run", lambda cmd, check: calls.append(cmd))
+    monkeypatch.setattr(experiments, "summarize", lambda: __import__("pandas").DataFrame())
+    monkeypatch.setattr("sys.argv", ["experiments"])
+    experiments.main()
+    assert len(calls) == 1
+    assert calls[0][-2:] == ["--run-name", experiments.COMMANDS[-1][0]]

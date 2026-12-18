@@ -3,6 +3,8 @@
 Usage (from the repo root):
 
     uv run experiments            # run everything (~20-40 min on a laptop), then summarize
+                                  # (runs whose results/<name>.json exists are skipped)
+    uv run experiments --force    # rerun everything
     uv run experiments --only-summary
 
 Experiments:
@@ -32,12 +34,13 @@ MODULES = {
     "train-transformer": "food_delivery_reviews.transformer",
 }
 
+# (results name, command); a run is skipped when results/<name>.json already exists
 COMMANDS = [
-    ["baseline"],
-    *[["baseline", "--train-size", str(n)] for n in SIZES],
-    ["train-transformer"],
-    ["train-transformer", "--freeze-encoder", "--epochs", "6", "--lr", "1e-3"],
-    *[["train-transformer", "--train-size", str(n)] for n in SIZES],
+    ("baseline", ["baseline"]),
+    *[(f"baseline_n{n}", ["baseline", "--train-size", str(n)]) for n in SIZES],
+    ("distilbert", ["train-transformer"]),
+    ("distilbert_frozen", ["train-transformer", "--freeze-encoder", "--epochs", "6", "--lr", "1e-3"]),
+    *[(f"distilbert_n{n}", ["train-transformer", "--train-size", str(n)]) for n in SIZES],
 ]
 
 
@@ -65,11 +68,17 @@ def summarize(results_dir: Path = RESULTS_DIR) -> pd.DataFrame:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run all experiments and summarize")
     parser.add_argument("--only-summary", action="store_true")
+    parser.add_argument("--force", action="store_true", help="rerun experiments that already have results")
     args = parser.parse_args()
 
     if not args.only_summary:
-        for cmd in COMMANDS:
+        for name, cmd in COMMANDS:
+            if not args.force and (RESULTS_DIR / f"{name}.json").exists():
+                print(f"skip {name}: results/{name}.json exists (use --force to rerun)")
+                continue
             print(f"\n=== uv run {' '.join(cmd)} ===", flush=True)
+            if cmd[0] == "train-transformer":
+                cmd = [*cmd, "--run-name", name]
             subprocess.run([sys.executable, "-m", MODULES[cmd[0]], *cmd[1:]], check=True)
     print(summarize().to_string(index=False))
 
