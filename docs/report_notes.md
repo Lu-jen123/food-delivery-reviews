@@ -50,36 +50,58 @@
 
 ## 5. 结果（目前为止）
 
-| 模型 | 训练条数 | 验证集 macro-F1 | 金标准 macro-F1 |
-|---|---|---|---|
-| TF-IDF | 200 | 0.557 | 0.540 |
-| TF-IDF | 400 | 0.622 | 0.651 |
-| TF-IDF | 800 | 0.692 | 0.641 |
-| TF-IDF | 1600 | 0.737 | 0.699 |
-| 零样本 Claude | 0 | — | **0.846** |
-| DistilBERT | … | 待补充 | 待补充 |
+金标准 = Jennie 的 153 条人工标签；“调阈值”= 每类阈值在验证集上选，再用到金标准上（不是在金标准上调的）
 
-- TF-IDF 金标准每类 F1：delivery 0.80、fees_pricing 0.83、customer_service 0.81、app_issues 0.70、food_quality 0.58、order_accuracy 0.47（稀有类别最差）
-- 零样本 Claude 金标准每类 F1：delivery 0.91、customer_service 0.89、fees_pricing 0.86、app_issues 0.84、order_accuracy 0.83、food_quality 0.75
+| 模型 | 训练条数 | 验证集 macro-F1 | 金标准 macro-F1 | 金标准（调阈值） |
+|---|---|---|---|---|
+| TF-IDF | 200 | 0.557 | 0.540 | — |
+| TF-IDF | 400 | 0.622 | 0.651 | — |
+| TF-IDF | 800 | 0.692 | 0.641 | — |
+| TF-IDF | 1600 | 0.737 | 0.699 | — |
+| DistilBERT v1 | 200 | 0.092 | 0.107 | 0.383 |
+| DistilBERT v1 | 400 | 0.218 | 0.207 | 0.432 |
+| DistilBERT v1 | 800 | 0.491 | 0.465 | 0.614 |
+| DistilBERT v1 | 1600 | 0.723 | 0.683 | 0.727 |
+| DistilBERT v1 冻结编码器 | 1600 | 0.517 | 0.476 | 0.581 |
+| DistilBERT v2 | … | 待补充 | 待补充 | 待补充 |
+| 零样本 Claude | 0 | — | **0.846** | — |
+
+- 每类 F1（金标准）：
+  - TF-IDF：delivery 0.80、fees_pricing 0.83、customer_service 0.81、app_issues 0.70、food_quality 0.58、order_accuracy 0.47
+  - DistilBERT v1（调阈值）：delivery 0.81、fees_pricing 0.83、customer_service 0.84、app_issues 0.67、food_quality 0.67、order_accuracy 0.55
+  - 零样本 Claude：delivery 0.91、customer_service 0.89、fees_pricing 0.86、app_issues 0.84、order_accuracy 0.83、food_quality 0.75
 - Claude 与 Jennie 的一致性（Cohen's kappa）：delivery 0.87、customer_service 0.84、order_accuracy 0.81、fees_pricing 0.81、app_issues 0.80、food_quality 0.73
   - 意义：训练标签用的是同一个提示词，所以这也是“LLM 训练标签质量”的估计
 - 153 条里有 35 条 Claude 和 Jennie 的标签不完全一致，列表在 `results/zero_shot_claude_disagreements.csv`（Jennie 复查中）
   - 分歧多的类别：Jennie 有而 Claude 没有：app_issues 7、fees_pricing 6、delivery 6、customer_service 6；Claude 有而 Jennie 没有：food_quality 4、customer_service 4、fees_pricing 4
-- 学习曲线：TF-IDF 随训练数据增加持续上升，1,600 条还没饱和 → 更多 LLM 标签可能还有用
-- 成本对比思路：零样本 LLM 最准，但每条评论都要调用一次大模型；微调后的小模型可以在本地免费、快速地给 14k 条评论打标签
 
-## 6. 全量分析（初步，基于 TF-IDF 预测，DistilBERT 跑完后要更新数字）
+**DistilBERT 第一轮（v1）的观察——迭代过程的素材：**
+- 4 个 epoch，lr 3e-5，batch 16，在 Jennie 的 Mac（Apple GPU）上每个 epoch 约 30 秒
+- 完整数据时 DistilBERT（0.683 / 调阈值 0.727）只和 TF-IDF（0.699）差不多
+- 小数据时崩溃：200 条只有 0.107。原因：200 条 / batch 16 = 13 步一个 epoch，4 个 epoch 只更新 52 次；模型几乎学不到东西，概率都低于 0.5，于是几乎什么都不预测（调阈值后回到 0.383）
+- 证据：验证集 F1 在最后一个 epoch 还在上升（0.33 → 0.60 → 0.70 → 0.72），说明训练不够
+- 调阈值帮助很大（0.683 → 0.727），稀有类别的最佳阈值只有 0.25–0.35，说明模型对稀有类别信心偏低（类别不平衡）
+- 冻结编码器只有 0.476：只训练最后一层远远不够，提升主要来自微调 transformer 本身
+- 学习曲线对比：TF-IDF 在小数据上明显更好；DistilBERT 需要更多数据/更多训练步数
+- v2 的改动（`experiments.py` 里的 V2）：最多 10 个 epoch + early stopping（3 个 epoch 没提升就停）、lr 5e-5、至少 500 次更新、BCE 的 pos_weight（稀有类别正例权重 = sqrt(负例/正例)）
 
-- 提到各类投诉的评论比例（全部评论）：
-  - delivery：Grubhub 40%，Uber Eats 29%，DoorDash 25%
-  - customer_service：Uber Eats 33%，Grubhub 30%，DoorDash 26%
-  - fees_pricing：Uber Eats 23%，DoorDash 21%，Grubhub 14%
-  - app_issues：Grubhub 19%，DoorDash 16%，Uber Eats 15%
-- 只看 1–2 星评论：Grubhub 54% 提到配送；三家客服都在 41–47%
-- 版本异常（z ≥ 2）：Grubhub 2026.36（46%）、2026.26（45%）、2026.25（43%）、2026.37（38%）的 app_issues 比例远高于该 App 平均的约 19%
+- 成本对比思路：零样本 LLM 最准，但每条评论都要调用一次大模型；微调后的小模型可以在本地免费、快速地给 14k 条评论打标签（Mac 上几十秒）
+
+## 6. 全量分析（DistilBERT v1 预测，调过的阈值；v2 更好的话会再更新）
+
+- 提到各类投诉的评论比例（全部 14,356 条）：
+  - delivery：Grubhub 38%，Uber Eats 29%，DoorDash 24%
+  - fees_pricing：Uber Eats 30%，DoorDash 26%，Grubhub 19%
+  - customer_service：Uber Eats 27%，DoorDash 22%，Grubhub 22%
+  - order_accuracy：Uber Eats 17%，DoorDash 16%，Grubhub 13%
+  - app_issues：Grubhub 16%，DoorDash 14%，Uber Eats 12%
+  - food_quality：Grubhub 9%，Uber Eats 8%，DoorDash 5%
+- 只看 1–2 星评论：Grubhub 52% 提到配送（另两家 34–38%）；Uber Eats 和 DoorDash 的费用投诉（36%、34%）明显高于 Grubhub（20%）
+- 和 TF-IDF 预测的结论一致的地方：Grubhub 配送问题最多、Uber Eats 费用问题最多；不同的地方：DistilBERT 预测的 order_accuracy 更多（阈值低）、customer_service 更少 → 结论要注明模型
+- 版本异常（z ≥ 2）：Grubhub 2026.36（41%）、2026.25（42%）、2026.37（38%）、2026.26（36%）、2026.27（34%）的 app_issues 远高于平时（约 16%）。两个模型都发现了这几个版本，结论比较可靠；看起来是 2026 年夏秋之间连续几个版本的问题
   - 注意多重比较：检验了很多版本 × 类别，z ≥ 2 里会有一些假阳性
 - 每周趋势：10/25–12/17 窗口内三家大体平稳；Grubhub 每周样本少，波动大
-- 注意：TF-IDF（balanced 权重）有过度预测的倾向：65–72% 的评论至少有一个投诉，但 24% 的评论是 5 星
+- 注意：66–73% 的评论被预测为至少有一个投诉，但 24% 的评论是 5 星 → 模型（尤其是低阈值）有过度预测倾向，比例要当作相对比较而不是绝对数
 - 图：`results/figures/complaint_share_by_app.png`、`results/figures/weekly_trend.png`
 
 ## 7. 使用 coding agent（Claude Code）的经历
@@ -114,7 +136,7 @@
 
 ## 9. 待补充
 
-- DistilBERT 全部实验结果（完整微调、冻结编码器、学习曲线）和金标准分数
-- 用 DistilBERT 重新跑的全量分析数字和图
+- DistilBERT v2 结果，以及 v1 → v2 的对比
+- 如果 v2 更好，用 v2 重新跑全量分析
 - Jennie 复查 35 条分歧后有没有改标签
 - 仪表盘截图
