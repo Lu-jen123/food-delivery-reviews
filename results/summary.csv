@@ -1,6 +1,11 @@
-run,model,train_size,val_macro_f1,val_micro_f1,gold_macro_f1,gold_micro_f1
-zero_shot_claude,claude-opus-5-5 via Claude Code (zero-shot),,,,0.846,0.869
-baseline_n200,tfidf_logreg,200.0,0.557,0.611,0.54,0.627
-baseline_n400,tfidf_logreg,400.0,0.622,0.671,0.651,0.704
-baseline_n800,tfidf_logreg,800.0,0.692,0.725,0.641,0.707
-baseline,tfidf_logreg,1600.0,0.737,0.763,0.699,0.752
+run,model,train_size,val_macro_f1,val_micro_f1,gold_macro_f1,gold_micro_f1,gold_tuned_macro_f1,gold_tuned_micro_f1
+zero_shot_claude,claude-opus-5-5 via Claude Code (zero-shot),,,,0.846,0.869,,
+distilbert_n200,distilbert-base-uncased,200.0,0.092,0.218,0.107,0.269,0.383,0.382
+distilbert_n400,distilbert-base-uncased,400.0,0.218,0.428,0.207,0.43,0.432,0.463
+distilbert_n800,distilbert-base-uncased,800.0,0.491,0.647,0.465,0.625,0.614,0.644
+distilbert,distilbert-base-uncased,1600.0,0.723,0.773,0.683,0.758,0.727,0.766
+distilbert_frozen,distilbert-base-uncased,1600.0,0.517,0.628,0.476,0.618,0.581,0.617
+baseline_n200,tfidf_logreg,200.0,0.557,0.611,0.54,0.627,,
+baseline_n400,tfidf_logreg,400.0,0.622,0.671,0.651,0.704,,
+baseline_n800,tfidf_logreg,800.0,0.692,0.725,0.641,0.707,,
+baseline,tfidf_logreg,1600.0,0.737,0.763,0.699,0.752,,

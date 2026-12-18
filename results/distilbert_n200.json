@@ -1,0 +1,217 @@
+{
+  "model": "distilbert-base-uncased",
+  "freeze_encoder": false,
+  "train_size": 200,
+  "epochs": 4,
+  "lr": 3e-05,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.650521246286539,
+      "val_macro_f1": 0.08277404921700224,
+      "seconds": 6.1
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.5445492955354544,
+      "val_macro_f1": 0.04545454545454545,
+      "seconds": 5.8
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.5040693283081055,
+      "val_macro_f1": 0.09186351706036745,
+      "seconds": 5.7
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.49734442967634934,
+      "val_macro_f1": 0.07653061224489796,
+      "seconds": 5.7
+    }
+  ],
+  "thresholds": {
+    "delivery": 0.5,
+    "order_accuracy": 0.2,
+    "food_quality": 0.15,
+    "fees_pricing": 0.1,
+    "customer_service": 0.35,
+    "app_issues": 0.1
+  },
+  "val": {
+    "n": 401,
+    "macro_f1": 0.09186351706036745,
+    "micro_f1": 0.2177293934681182,
+    "exact_match": 0.2169576059850374,
+    "per_class": {
+      "delivery": {
+        "precision": 0.546875,
+        "recall": 0.5555555555555556,
+        "f1": 0.5511811023622047,
+        "support": 126
+      },
+      "order_accuracy": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 44
+      },
+      "food_quality": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 44
+      },
+      "fees_pricing": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 108
+      },
+      "customer_service": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 108
+      },
+      "app_issues": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 85
+      }
+    }
+  },
+  "val_tuned": {
+    "n": 401,
+    "macro_f1": 0.389655031681252,
+    "micro_f1": 0.39061795218764095,
+    "exact_match": 0.0,
+    "per_class": {
+      "delivery": {
+        "precision": 0.546875,
+        "recall": 0.5555555555555556,
+        "f1": 0.5511811023622047,
+        "support": 126
+      },
+      "order_accuracy": {
+        "precision": 0.11559139784946236,
+        "recall": 0.9772727272727273,
+        "f1": 0.20673076923076922,
+        "support": 44
+      },
+      "food_quality": {
+        "precision": 0.13071895424836602,
+        "recall": 0.45454545454545453,
+        "f1": 0.20304568527918782,
+        "support": 44
+      },
+      "fees_pricing": {
+        "precision": 0.26932668329177056,
+        "recall": 1.0,
+        "f1": 0.4243614931237721,
+        "support": 108
+      },
+      "customer_service": {
+        "precision": 0.4331983805668016,
+        "recall": 0.9907407407407407,
+        "f1": 0.6028169014084507,
+        "support": 108
+      },
+      "app_issues": {
+        "precision": 0.2119700748129676,
+        "recall": 1.0,
+        "f1": 0.3497942386831276,
+        "support": 85
+      }
+    }
+  },
+  "gold": {
+    "n": 153,
+    "macro_f1": 0.10666666666666667,
+    "micro_f1": 0.2689075630252101,
+    "exact_match": 0.23529411764705882,
+    "per_class": {
+      "delivery": {
+        "precision": 0.6956521739130435,
+        "recall": 0.5925925925925926,
+        "f1": 0.64,
+        "support": 54
+      },
+      "order_accuracy": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 15
+      },
+      "food_quality": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 11
+      },
+      "fees_pricing": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 36
+      },
+      "customer_service": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 46
+      },
+      "app_issues": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 30
+      }
+    }
+  },
+  "gold_tuned": {
+    "n": 153,
+    "macro_f1": 0.3825937476453772,
+    "micro_f1": 0.3817527010804322,
+    "exact_match": 0.0,
+    "per_class": {
+      "delivery": {
+        "precision": 0.6956521739130435,
+        "recall": 0.5925925925925926,
+        "f1": 0.64,
+        "support": 54
+      },
+      "order_accuracy": {
+        "precision": 0.1048951048951049,
+        "recall": 1.0,
+        "f1": 0.189873417721519,
+        "support": 15
+      },
+      "food_quality": {
+        "precision": 0.08620689655172414,
+        "recall": 0.45454545454545453,
+        "f1": 0.14492753623188406,
+        "support": 11
+      },
+      "fees_pricing": {
+        "precision": 0.23529411764705882,
+        "recall": 1.0,
+        "f1": 0.38095238095238093,
+        "support": 36
+      },
+      "customer_service": {
+        "precision": 0.4659090909090909,
+        "recall": 0.8913043478260869,
+        "f1": 0.6119402985074627,
+        "support": 46
+      },
+      "app_issues": {
+        "precision": 0.19607843137254902,
+        "recall": 1.0,
+        "f1": 0.32786885245901637,
+        "support": 30
+      }
+    }
+  }
+}
