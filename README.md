@@ -12,9 +12,9 @@ and examples in [`docs/labeling_guide.md`](docs/labeling_guide.md)):
 
 Models, from simplest to strongest:
 
-1. TF-IDF + logistic regression (baseline) — done
-2. Fine-tuned DistilBERT (PyTorch + Hugging Face) — next
-3. Zero-shot LLM classification (accuracy vs. cost reference) — next
+1. TF-IDF + logistic regression (baseline)
+2. Fine-tuned DistilBERT (PyTorch + Hugging Face, own training loop)
+3. Zero-shot LLM classification (accuracy vs. cost reference)
 
 Results will be shown in a Streamlit dashboard.
 
@@ -45,12 +45,22 @@ Step 4 can be done any time after step 2, and can be stopped and resumed.
 Scores are macro-F1 / per-class F1 on a fixed validation split of the LLM labels
 and on the hand-labeled gold set.
 
-Experiment: learning curve for the baseline.
+Note: the committed `data/labels/llm_labels.csv` was labeled by Claude inside
+Claude Code rather than through step 3, see
+[`docs/llm_labels_provenance.md`](docs/llm_labels_provenance.md).
+
+## Models and experiments
 
 ```bash
-uv run baseline --train-size 200
-uv run baseline --train-size 800
+uv run train-transformer          # fine-tune DistilBERT (downloads ~260 MB the first time)
+uv run experiments                # all runs below, then results/summary.md (~20-40 min on a laptop)
+uv run experiments --only-summary # just rebuild the summary table
 ```
+
+`uv run experiments` runs: the TF-IDF baseline and DistilBERT on the full training
+set and on 200 / 400 / 800 reviews (learning curves), and DistilBERT with a frozen
+encoder (only the classifier head is trained). A GPU (NVIDIA or Apple silicon) is
+used automatically if present.
 
 ## Run the tests
 
@@ -69,6 +79,8 @@ src/food_delivery_reviews/
   hand_label.py   terminal tool for the gold set
   evaluate.py     shared split + metrics
   baseline.py     TF-IDF + logistic regression
+  transformer.py  DistilBERT fine-tuning (PyTorch training loop)
+  experiments.py  runs all experiments, writes results/summary.md
 docs/             labeling guide
 tests/            unit tests (offline, no network or API key needed)
 data/raw/         scraped reviews (git-ignored, regenerate with `uv run scrape`)
