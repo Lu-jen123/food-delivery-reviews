@@ -22,6 +22,7 @@ scrape = "food_delivery_reviews.scrape:main"
 prepare-data = "food_delivery_reviews.data:main"
 label-llm = "food_delivery_reviews.llm_label:main"
 label-gold = "food_delivery_reviews.hand_label:main"
+baseline = "food_delivery_reviews.baseline:main"
 
 [build-system]
 requires = ["uv_build>=0.11.0,<0.12.0"]
