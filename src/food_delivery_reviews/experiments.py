@@ -45,15 +45,12 @@ def summarize(results_dir: Path = RESULTS_DIR) -> pd.DataFrame:
     rows = []
     for path in sorted(results_dir.glob("*.json")):
         r = json.loads(path.read_text())
-        if "val" not in r:
+        if "val" not in r and "gold" not in r:
             continue
-        row = {
-            "run": path.stem,
-            "model": r.get("model"),
-            "train_size": r.get("train_size"),
-            "val_macro_f1": r["val"]["macro_f1"],
-            "val_micro_f1": r["val"]["micro_f1"],
-        }
+        row = {"run": path.stem, "model": r.get("model"), "train_size": r.get("train_size")}
+        if "val" in r:
+            row["val_macro_f1"] = r["val"]["macro_f1"]
+            row["val_micro_f1"] = r["val"]["micro_f1"]
         for split in ("gold", "gold_tuned"):
             if split in r:
                 row[f"{split}_macro_f1"] = r[split]["macro_f1"]

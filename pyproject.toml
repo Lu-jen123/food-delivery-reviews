@@ -30,6 +30,7 @@ train-transformer = "food_delivery_reviews.transformer:main"
 experiments = "food_delivery_reviews.experiments:main"
 predict = "food_delivery_reviews.predict:main"
 analyze = "food_delivery_reviews.analysis:main"
+compare-labels = "food_delivery_reviews.compare_labels:main"
 
 [build-system]
 requires = ["uv_build>=0.11.0,<0.12.0"]
