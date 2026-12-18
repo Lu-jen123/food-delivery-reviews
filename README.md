@@ -1,16 +1,20 @@
 # Why do users complain? Food-delivery app review analysis
 
 Final project for the 5910 deep learning course. We collect Google Play reviews of
-**DoorDash**, **Uber Eats** and **Grubhub**, classify the reason behind each
-negative review (late delivery, wrong order, refunds, app bugs, fees, ...), and
-compare how complaints differ between the three apps and change over time.
+**DoorDash**, **Uber Eats** and **Grubhub**, classify the complaint reasons in each
+review (multi-label, 6 categories), and compare how complaints differ between the
+three apps and change over time.
 
-Planned models, from simplest to strongest:
+Complaint categories (definitions in `src/food_delivery_reviews/labels.py`, rules
+and examples in [`docs/labeling_guide.md`](docs/labeling_guide.md)):
+`delivery`, `order_accuracy`, `food_quality`, `fees_pricing`, `customer_service`,
+`app_issues`.
 
-1. TF-IDF + logistic regression (baseline)
-2. BiLSTM (PyTorch)
-3. Fine-tuned DistilBERT / BERT (PyTorch + Hugging Face)
-4. LLM zero-shot classification (for comparison)
+Models, from simplest to strongest:
+
+1. TF-IDF + logistic regression (baseline) — done
+2. Fine-tuned DistilBERT (PyTorch + Hugging Face) — next
+3. Zero-shot LLM classification (accuracy vs. cost reference) — next
 
 Results will be shown in a Streamlit dashboard.
 
@@ -22,17 +26,31 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/). Then, fr
 uv sync          # creates .venv and installs everything from uv.lock
 ```
 
-## Get the data
+For LLM labeling you also need a Claude API key: run `ant auth login`, or put
+`ANTHROPIC_API_KEY=...` in a file named `.env` in the repo root (git-ignored).
+
+## Pipeline
 
 ```bash
-uv run scrape --per-app 500       # quick test, ~1 minute
-uv run scrape --per-app 20000     # full dataset
+uv run scrape --per-app 6000      # 1. download ~18k reviews -> data/raw/<app>.csv   (~10 min)
+uv run prepare-data               # 2. clean -> data/processed/reviews.csv,
+                                  #    draw data/labels/gold_sample.csv (150) and llm_sample.csv (2000)
+uv run label-llm --limit 40       # 3a. small test run of LLM labeling (2 requests)
+uv run label-llm                  # 3b. label all 2000 -> data/labels/llm_labels.csv (resumable)
+uv run label-gold                 # 4. hand-label the 150 gold reviews in the terminal
+uv run baseline                   # 5. TF-IDF + logistic regression -> results/baseline.json
 ```
 
-This writes `data/raw/doordash.csv`, `data/raw/ubereats.csv` and
-`data/raw/grubhub.csv` with the columns
-`app, review_id, text, stars, date, thumbs_up, app_version`.
-Raw data is not committed to git; rerun the script to regenerate it.
+Step 4 can be done any time after step 2, and can be stopped and resumed.
+Scores are macro-F1 / per-class F1 on a fixed validation split of the LLM labels
+and on the hand-labeled gold set.
+
+Experiment: learning curve for the baseline.
+
+```bash
+uv run baseline --train-size 200
+uv run baseline --train-size 800
+```
 
 ## Run the tests
 
@@ -43,10 +61,27 @@ uv run pytest
 ## Project layout
 
 ```
-src/food_delivery_reviews/   Python package (scraper now; models and analysis later)
-tests/                       unit tests
-data/raw/                    scraped reviews (git-ignored)
-data/processed/              cleaned / split data (git-ignored)
-data/labels/                 hand labels and LLM labels (committed, they are small)
-notebooks/                   exploration notebooks
+src/food_delivery_reviews/
+  scrape.py       Google Play scraper
+  data.py         cleaning + labeling samples
+  labels.py       the 6 categories (single source of truth)
+  llm_label.py    LLM labeling (also used later as the zero-shot baseline)
+  hand_label.py   terminal tool for the gold set
+  evaluate.py     shared split + metrics
+  baseline.py     TF-IDF + logistic regression
+docs/             labeling guide
+tests/            unit tests (offline, no network or API key needed)
+data/raw/         scraped reviews (git-ignored, regenerate with `uv run scrape`)
+data/processed/   cleaned corpus (git-ignored)
+data/labels/      samples, LLM labels and hand labels (committed, they are small)
+results/          metrics JSON files (committed)
+models/           trained models (git-ignored)
 ```
+
+## Data source
+
+Public Google Play Store reviews (US, English) of
+[DoorDash](https://play.google.com/store/apps/details?id=com.dd.doordash),
+[Uber Eats](https://play.google.com/store/apps/details?id=com.ubercab.eats) and
+[Grubhub](https://play.google.com/store/apps/details?id=com.grubhub.android),
+collected with [google-play-scraper](https://github.com/JoMingyu/google-play-scraper).
