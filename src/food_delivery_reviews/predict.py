@@ -6,8 +6,10 @@ Usage (from the repo root):
     uv run predict --model models/baseline.joblib # force the TF-IDF baseline
     uv run predict --model models/distilbert      # force a fine-tuned transformer
 
-"Best available" = the fine-tuned DistilBERT in models/distilbert/ if it exists
-(it scores higher), otherwise the TF-IDF baseline in models/baseline.joblib.
+"Best available" = the fine-tuned DistilBERT v2 in models/distilbert_v2/ if it
+exists (best gold score), then models/distilbert/, otherwise the TF-IDF baseline
+in models/baseline.joblib. Model weights are not in git (too large), so on a fresh
+checkout the baseline is trained on the fly (a few seconds).
 
 Writes data/processed/predictions.csv: every review plus one 0/1 column per
 category and a `model` column saying which model produced it.
@@ -24,7 +26,8 @@ from food_delivery_reviews.labels import LABELS
 
 CORPUS = Path("data/processed/reviews.csv")
 PREDICTIONS = Path("data/processed/predictions.csv")
-TRANSFORMER_DIR = Path("models/distilbert")
+# preferred order: best model first
+TRANSFORMER_DIRS = [Path("models/distilbert_v2"), Path("models/distilbert")]
 BASELINE_PATH = Path("models/baseline.joblib")
 
 
@@ -78,9 +81,12 @@ class Classifier:
         return (self.predict_proba(texts) >= self.thresholds).astype(int)
 
 
-def default_model_path() -> Path:
-    if TRANSFORMER_DIR.exists():
-        return TRANSFORMER_DIR
+def default_model_path(train_if_missing: bool = False) -> Path:
+    for path in TRANSFORMER_DIRS:
+        if (path / "thresholds.json").exists():
+            return path
+    if not BASELINE_PATH.exists() and train_if_missing:
+        train_baseline()
     if BASELINE_PATH.exists():
         return BASELINE_PATH
     raise FileNotFoundError(
@@ -88,20 +94,37 @@ def default_model_path() -> Path:
     )
 
 
+def train_baseline() -> None:
+    """Fit the TF-IDF baseline on the committed LLM labels and save it (used on a fresh checkout)."""
+    import joblib
+
+    from food_delivery_reviews.baseline import build_model
+    from food_delivery_reviews.evaluate import LLM_LABELS, train_val_split
+
+    train, _ = train_val_split(pd.read_csv(LLM_LABELS))
+    BASELINE_PATH.parent.mkdir(exist_ok=True)
+    joblib.dump(build_model().fit(train["text"], train[LABELS].values), BASELINE_PATH)
+
+
+def label_corpus(clf: Classifier, path: Path = PREDICTIONS) -> pd.DataFrame:
+    df = pd.read_csv(CORPUS)
+    preds = clf.predict(df["text"].tolist())
+    for j, lab in enumerate(LABELS):
+        df[lab] = preds[:, j]
+    df["model"] = clf.name
+    df.to_csv(path, index=False)
+    return df
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Label the full corpus with a trained model")
     parser.add_argument("--model", type=Path, default=None)
     args = parser.parse_args()
 
-    clf = Classifier(args.model or default_model_path())
-    df = pd.read_csv(CORPUS)
-    print(f"Labeling {len(df)} reviews with {clf.name} ...")
-    preds = clf.predict(df["text"].tolist())
-    for j, lab in enumerate(LABELS):
-        df[lab] = preds[:, j]
-    df["model"] = clf.name
-    df.to_csv(PREDICTIONS, index=False)
-    print(f"Saved {PREDICTIONS}")
+    clf = Classifier(args.model or default_model_path(train_if_missing=True))
+    print(f"Labeling the corpus with {clf.name} ...")
+    df = label_corpus(clf)
+    print(f"Saved {len(df)} rows to {PREDICTIONS}")
     print(df.groupby("app")[LABELS].mean().round(3).to_string())
 
 
