@@ -76,7 +76,15 @@
   - 零样本 Claude：delivery 0.91、customer_service 0.89、fees_pricing 0.86、app_issues 0.84、order_accuracy 0.83、food_quality 0.75
 - Claude 与 Jennie 的一致性（Cohen's kappa）：delivery 0.87、customer_service 0.84、order_accuracy 0.81、fees_pricing 0.81、app_issues 0.80、food_quality 0.73
   - 意义：训练标签用的是同一个提示词，所以这也是“LLM 训练标签质量”的估计
-- 153 条里有 35 条 Claude 和 Jennie 的标签不完全一致，列表在 `results/zero_shot_claude_disagreements.csv`（Jennie 复查中）
+- 153 条里有 35 条 Claude 和 Jennie 的标签不完全一致，列表在 `results/zero_shot_claude_disagreements.csv`
+  - Jennie 复查后决定**金标准保持不变**
+  - 其中约 5 条按她自己的规则看像是人工失误：
+    - “everything was cold” 和披萨被打翻的评论漏标了 food_quality
+    - “Double Dash Trash” 标成了 order_accuracy，按规则应是 food_quality
+    - “took forever to figure out” 没打标签，而类似的 “not easy to use” 标了 app_issues
+    - “app sucks... not getting money back” 漏了 delivery / customer_service
+  - 其余约 30 条是真正的判断差异（边界情况），不是谁错了
+  - 意义：金标准本身有少量标注噪声，所以模型和人工之间的差距有一部分来自噪声，而不全是模型的错；单人标注、没有第二个标注者来算人与人之间的一致性，也是一个局限
   - 分歧多的类别：Jennie 有而 Claude 没有：app_issues 7、fees_pricing 6、delivery 6、customer_service 6；Claude 有而 Jennie 没有：food_quality 4、customer_service 4、fees_pricing 4
 
 **DistilBERT 第一轮（v1）的观察——迭代过程的素材：**
@@ -156,5 +164,4 @@
 
 ## 9. 待补充
 
-- Jennie 复查 35 条分歧后有没有改标签
 - 仪表盘截图
