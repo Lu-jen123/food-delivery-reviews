@@ -1,0 +1,81 @@
+"""Run all model experiments, then collect every results/*.json into one table.
+
+Usage (from the repo root):
+
+    uv run experiments            # run everything (~20-40 min on a laptop), then summarize
+    uv run experiments --only-summary
+
+Experiments:
+1. TF-IDF baseline, full training set + learning curve (200 / 400 / 800 reviews)
+2. DistilBERT full fine-tune, full training set + learning curve (200 / 400 / 800)
+3. DistilBERT with a frozen encoder (only the classifier head is trained):
+   how much of the gain comes from fine-tuning the transformer itself?
+
+The summary is written to results/summary.csv and results/summary.md.
+"""
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+from food_delivery_reviews.evaluate import RESULTS_DIR
+
+SIZES = [200, 400, 800]
+
+# command name (as in pyproject.toml) -> module that implements it
+MODULES = {
+    "baseline": "food_delivery_reviews.baseline",
+    "train-transformer": "food_delivery_reviews.transformer",
+}
+
+COMMANDS = [
+    ["baseline"],
+    *[["baseline", "--train-size", str(n)] for n in SIZES],
+    ["train-transformer"],
+    ["train-transformer", "--freeze-encoder", "--epochs", "6", "--lr", "1e-3"],
+    *[["train-transformer", "--train-size", str(n)] for n in SIZES],
+]
+
+
+def summarize(results_dir: Path = RESULTS_DIR) -> pd.DataFrame:
+    rows = []
+    for path in sorted(results_dir.glob("*.json")):
+        r = json.loads(path.read_text())
+        if "val" not in r:
+            continue
+        row = {
+            "run": path.stem,
+            "model": r.get("model"),
+            "train_size": r.get("train_size"),
+            "val_macro_f1": r["val"]["macro_f1"],
+            "val_micro_f1": r["val"]["micro_f1"],
+        }
+        for split in ("gold", "gold_tuned"):
+            if split in r:
+                row[f"{split}_macro_f1"] = r[split]["macro_f1"]
+                row[f"{split}_micro_f1"] = r[split]["micro_f1"]
+        rows.append(row)
+    table = pd.DataFrame(rows).sort_values(["model", "train_size"]).round(3)
+    table.to_csv(results_dir / "summary.csv", index=False)
+    (results_dir / "summary.md").write_text(table.to_markdown(index=False) + "\n")
+    return table
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run all experiments and summarize")
+    parser.add_argument("--only-summary", action="store_true")
+    args = parser.parse_args()
+
+    if not args.only_summary:
+        for cmd in COMMANDS:
+            print(f"\n=== uv run {' '.join(cmd)} ===", flush=True)
+            subprocess.run([sys.executable, "-m", MODULES[cmd[0]], *cmd[1:]], check=True)
+    print(summarize().to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()
