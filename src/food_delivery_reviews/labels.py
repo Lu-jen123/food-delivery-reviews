@@ -20,8 +20,7 @@ CATEGORIES: dict[str, str] = {
         "someone else's order, special requests ignored."
     ),
     "food_quality": (
-        "The food arrived in bad condition: cold, soggy, spilled, crushed, unsafe, "
-        "or simply poor quality."
+        "The food arrived in bad condition: cold, soggy, spilled, crushed, unsafe, or simply poor quality."
     ),
     "fees_pricing": (
         "Money charged: high service/delivery fees, menu prices marked up, surprise or "

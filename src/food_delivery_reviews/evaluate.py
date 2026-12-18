@@ -47,16 +47,25 @@ def score(y_true, y_pred) -> dict:
         "micro_f1": float(f1_score(y_true, y_pred, average="micro", zero_division=0)),
         "exact_match": float((y_true == y_pred).all(axis=1).mean()),
         "per_class": {
-            lab: {"precision": float(p[i]), "recall": float(r[i]), "f1": float(f[i]), "support": int(support[i])}
+            lab: {
+                "precision": float(p[i]),
+                "recall": float(r[i]),
+                "f1": float(f[i]),
+                "support": int(support[i]),
+            }
             for i, lab in enumerate(LABELS)
         },
     }
 
 
 def format_scores(name: str, s: dict) -> str:
-    lines = [f"{name}: n={s['n']}  macro-F1={s['macro_f1']:.3f}  micro-F1={s['micro_f1']:.3f}  exact={s['exact_match']:.3f}"]
+    lines = [
+        f"{name}: n={s['n']}  macro-F1={s['macro_f1']:.3f}  micro-F1={s['micro_f1']:.3f}  exact={s['exact_match']:.3f}"
+    ]
     for lab, m in s["per_class"].items():
-        lines.append(f"    {lab:<17} P={m['precision']:.2f} R={m['recall']:.2f} F1={m['f1']:.2f} (n={m['support']})")
+        lines.append(
+            f"    {lab:<17} P={m['precision']:.2f} R={m['recall']:.2f} F1={m['f1']:.2f} (n={m['support']})"
+        )
     return "\n".join(lines)
 
 

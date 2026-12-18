@@ -157,7 +157,10 @@ def main() -> None:
 
     table = to_table(df, done, args.model)
     table.to_csv(args.output, index=False)
-    print(f"Saved {len(table)} labeled reviews to {args.output}" + (f" ({failed} batches failed)" if failed else ""))
+    print(
+        f"Saved {len(table)} labeled reviews to {args.output}"
+        + (f" ({failed} batches failed)" if failed else "")
+    )
     print("Label frequency:")
     print(table[LABELS].mean().round(3).to_string())
 
