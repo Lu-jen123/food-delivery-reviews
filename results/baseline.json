@@ -45,5 +45,49 @@
         "support": 85
       }
     }
+  },
+  "gold": {
+    "n": 153,
+    "macro_f1": 0.6990623642196153,
+    "micro_f1": 0.7518796992481203,
+    "exact_match": 0.5751633986928104,
+    "per_class": {
+      "delivery": {
+        "precision": 0.7857142857142857,
+        "recall": 0.8148148148148148,
+        "f1": 0.8,
+        "support": 54
+      },
+      "order_accuracy": {
+        "precision": 0.42105263157894735,
+        "recall": 0.5333333333333333,
+        "f1": 0.47058823529411764,
+        "support": 15
+      },
+      "food_quality": {
+        "precision": 0.5384615384615384,
+        "recall": 0.6363636363636364,
+        "f1": 0.5833333333333334,
+        "support": 11
+      },
+      "fees_pricing": {
+        "precision": 0.8529411764705882,
+        "recall": 0.8055555555555556,
+        "f1": 0.8285714285714286,
+        "support": 36
+      },
+      "customer_service": {
+        "precision": 0.7454545454545455,
+        "recall": 0.8913043478260869,
+        "f1": 0.8118811881188119,
+        "support": 46
+      },
+      "app_issues": {
+        "precision": 0.7,
+        "recall": 0.7,
+        "f1": 0.7,
+        "support": 30
+      }
+    }
   }
 }

@@ -1,0 +1,55 @@
+{
+  "gold": {
+    "n": 153,
+    "macro_f1": 0.8457112172629414,
+    "micro_f1": 0.868632707774799,
+    "exact_match": 0.7712418300653595,
+    "per_class": {
+      "delivery": {
+        "precision": 0.9411764705882353,
+        "recall": 0.8888888888888888,
+        "f1": 0.9142857142857143,
+        "support": 54
+      },
+      "order_accuracy": {
+        "precision": 0.8571428571428571,
+        "recall": 0.8,
+        "f1": 0.8275862068965517,
+        "support": 15
+      },
+      "food_quality": {
+        "precision": 0.6923076923076923,
+        "recall": 0.8181818181818182,
+        "f1": 0.75,
+        "support": 11
+      },
+      "fees_pricing": {
+        "precision": 0.8823529411764706,
+        "recall": 0.8333333333333334,
+        "f1": 0.8571428571428571,
+        "support": 36
+      },
+      "customer_service": {
+        "precision": 0.9090909090909091,
+        "recall": 0.8695652173913043,
+        "f1": 0.8888888888888888,
+        "support": 46
+      },
+      "app_issues": {
+        "precision": 0.92,
+        "recall": 0.7666666666666667,
+        "f1": 0.8363636363636363,
+        "support": 30
+      }
+    }
+  },
+  "kappa": {
+    "delivery": 0.8695652173913043,
+    "order_accuracy": 0.8095593726661687,
+    "food_quality": 0.728883638511518,
+    "fees_pricing": 0.8148148148148149,
+    "customer_service": 0.8426249742851265,
+    "app_issues": 0.8008676789587852
+  },
+  "model": "claude-opus-5-5 via Claude Code (zero-shot)"
+}
