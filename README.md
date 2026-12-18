@@ -62,6 +62,19 @@ set and on 200 / 400 / 800 reviews (learning curves), and DistilBERT with a froz
 encoder (only the classifier head is trained). A GPU (NVIDIA or Apple silicon) is
 used automatically if present.
 
+## Analysis and dashboard
+
+```bash
+uv run predict                         # label all 14k reviews with the best trained model
+uv run analyze                         # tables -> results/analysis/, report figures -> results/figures/
+uv run streamlit run app/dashboard.py  # open the dashboard in the browser
+```
+
+`predict` uses `models/distilbert/` if it exists, otherwise the TF-IDF baseline.
+The dashboard has five tabs: live classification of any review text, complaint
+shares by app (filter by stars and dates), weekly trends, complaint rates per app
+version (spikes after releases), and the model comparison table.
+
 ## Run the tests
 
 ```bash
@@ -81,6 +94,9 @@ src/food_delivery_reviews/
   baseline.py     TF-IDF + logistic regression
   transformer.py  DistilBERT fine-tuning (PyTorch training loop)
   experiments.py  runs all experiments, writes results/summary.md
+  predict.py      labels the full corpus with a trained model
+  analysis.py     app comparison, weekly trends, version spikes, report figures
+app/dashboard.py  Streamlit dashboard
 docs/             labeling guide
 tests/            unit tests (offline, no network or API key needed)
 data/raw/         scraped reviews (git-ignored, regenerate with `uv run scrape`)
