@@ -77,6 +77,145 @@ def summarize(results_dir: Path = RESULTS_DIR) -> pd.DataFrame:
     return table
 
 
+# ---------- report figures ----------
+
+# fixed color per model family (validated categorical palette, light mode)
+MODEL_STYLE = {
+    "tfidf": ("TF-IDF + logistic regression", "#6a4ce2"),
+    "v1": ("DistilBERT v1 (4 epochs)", "#ee7fac"),
+    "v2": ("DistilBERT v2", "#008a17"),
+}
+ZERO_SHOT_COLOR = "#191919"
+
+
+def _load(name: str, results_dir: Path) -> dict | None:
+    path = results_dir / f"{name}.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def _style(ax):
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color("#bbbbbb")
+    ax.tick_params(colors="#444444")
+    ax.set_axisbelow(True)
+
+
+def fig_model_comparison(results_dir: Path, path: Path) -> None:
+    """Horizontal bars: gold macro-F1 of each final model."""
+    import matplotlib.pyplot as plt
+
+    runs = [
+        ("baseline", "TF-IDF + logistic regression"),
+        ("distilbert_frozen", "DistilBERT, frozen encoder"),
+        ("distilbert", "DistilBERT v1 (4 epochs)"),
+        ("distilbert_v2", "DistilBERT v2 (10 epochs, pos_weight)"),
+        ("zero_shot_claude", "Zero-shot Claude (no training)"),
+    ]
+    rows = [(label, r["gold"]["macro_f1"]) for name, label in runs if (r := _load(name, results_dir))]
+    fig, ax = plt.subplots(figsize=(7, 3.2), dpi=200)
+    labels, vals = zip(*rows)
+    ax.barh(range(len(vals)), vals, height=0.6, color="#257de0")
+    for i, v in enumerate(vals):
+        ax.text(v + 0.01, i, f"{v:.3f}", va="center", fontsize=8, color="#191919")
+    ax.set_yticks(range(len(vals)), labels)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 1)
+    ax.set_xlabel("Macro-F1 on 153 hand-labeled gold reviews")
+    ax.set_title("Model comparison", loc="left", fontsize=11)
+    ax.grid(axis="x", color="#eeeeee", linewidth=0.8)
+    _style(ax)
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def fig_learning_curve(results_dir: Path, path: Path) -> None:
+    """Gold macro-F1 vs. number of LLM-labeled training reviews, one line per model family."""
+    import matplotlib.pyplot as plt
+
+    families = {
+        "tfidf": ["baseline_n200", "baseline_n400", "baseline_n800", "baseline"],
+        "v1": ["distilbert_n200", "distilbert_n400", "distilbert_n800", "distilbert"],
+        "v2": ["distilbert_v2_n200", "distilbert_v2_n400", "distilbert_v2_n800", "distilbert_v2"],
+    }
+    fig, ax = plt.subplots(figsize=(7, 4), dpi=200)
+    for fam, names in families.items():
+        pts = [(r["train_size"], r["gold"]["macro_f1"]) for n in names if (r := _load(n, results_dir))]
+        if not pts:
+            continue
+        label, color = MODEL_STYLE[fam]
+        x, y = zip(*pts)
+        ax.plot(x, y, color=color, linewidth=2, marker="o", markersize=6, label=label)
+    zs = _load("zero_shot_claude", results_dir)
+    if zs:
+        ax.axhline(zs["gold"]["macro_f1"], color=ZERO_SHOT_COLOR, linestyle="--", linewidth=1)
+        ax.text(
+            200,
+            zs["gold"]["macro_f1"] + 0.015,
+            f"Zero-shot Claude ({zs['gold']['macro_f1']:.3f})",
+            fontsize=8,
+        )
+    ax.set_xticks([200, 400, 800, 1600])
+    ax.set_xlim(100, 1700)
+    ax.set_ylim(0, 1)
+    ax.set_xlabel("LLM-labeled training reviews")
+    ax.set_ylabel("Gold macro-F1")
+    ax.set_title("Learning curves", loc="left", fontsize=11, pad=24)
+    ax.grid(axis="y", color="#eeeeee", linewidth=0.8)
+    ax.legend(frameon=False, loc="lower right", fontsize=8)
+    _style(ax)
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def fig_per_class(results_dir: Path, path: Path) -> None:
+    """Grouped bars: gold F1 per category for TF-IDF, DistilBERT v2 and zero-shot Claude."""
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    from food_delivery_reviews.analysis import LABEL_NAMES
+    from food_delivery_reviews.labels import LABELS
+
+    series = [
+        ("baseline", "TF-IDF + logistic regression", MODEL_STYLE["tfidf"][1]),
+        ("distilbert_v2", "DistilBERT v2", MODEL_STYLE["v2"][1]),
+        ("zero_shot_claude", "Zero-shot Claude", "#6b6b6b"),
+    ]
+    series = [(n, lab, c, r) for n, lab, c in series if (r := _load(n, results_dir))]
+    fig, ax = plt.subplots(figsize=(7.5, 4.2), dpi=200)
+    y = np.arange(len(LABELS))
+    h = 0.8 / max(len(series), 1)
+    for i, (_, label, color, r) in enumerate(series):
+        vals = [r["gold"]["per_class"][lab]["f1"] for lab in LABELS]
+        pos = y - 0.4 + h * (i + 0.5)
+        ax.barh(pos, vals, height=h * 0.85, color=color, label=label)
+        for p, v in zip(pos, vals):
+            ax.text(v + 0.01, p, f"{v:.2f}", va="center", fontsize=6.5, color="#444444")
+    support = series[0][3]["gold"]["per_class"] if series else {}
+    ax.set_yticks(y, [f"{LABEL_NAMES[lab]} (n={support[lab]['support']})" for lab in LABELS])
+    ax.invert_yaxis()
+    ax.set_xlim(0, 1.05)
+    ax.set_xlabel("F1 on the gold set")
+    ax.set_title("Per-category F1", loc="left", fontsize=11, pad=24)
+    ax.grid(axis="x", color="#eeeeee", linewidth=0.8)
+    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3, fontsize=8)
+    _style(ax)
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def make_figures(results_dir: Path = RESULTS_DIR) -> None:
+    out = results_dir / "figures"
+    out.mkdir(parents=True, exist_ok=True)
+    fig_model_comparison(results_dir, out / "model_comparison.png")
+    fig_learning_curve(results_dir, out / "learning_curve.png")
+    fig_per_class(results_dir, out / "per_class_f1.png")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run all experiments and summarize")
     parser.add_argument("--only-summary", action="store_true")
@@ -93,6 +232,8 @@ def main() -> None:
                 cmd = [*cmd, "--run-name", name]
             subprocess.run([sys.executable, "-m", MODULES[cmd[0]], *cmd[1:]], check=True)
     print(summarize().to_string(index=False))
+    make_figures()
+    print("Figures in results/figures/")
 
 
 if __name__ == "__main__":
