@@ -1,6 +1,6 @@
 # Why do users complain? Food-delivery app review analysis
 
-Final project for the 5910 deep learning course. We collect Google Play reviews of
+We collect Google Play reviews of
 **DoorDash**, **Uber Eats** and **Grubhub**, classify the complaint reasons in each
 review (multi-label, 6 categories), and compare how complaints differ between the
 three apps and change over time.
